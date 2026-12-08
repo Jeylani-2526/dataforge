@@ -1,7 +1,9 @@
 # M8W30T4 — Alert and XAI Write-Path Conformance
 
-_Method:_ INSERT inside BEGIN … ROLLBACK — no rows remain after each case.  
-_Reference:_ Design note Section 4 (schema), Section 7 (RADAR worked example), api_contracts_final.md Sections 7–10.
+*Owner:* Beyza · *Milestone:* M8 · *Task:* M8W30T4  
+*Executed:* 2026-12-07 via `docker exec dataforge-timescaledb psql`  
+*Method:* INSERT inside BEGIN … ROLLBACK — no rows remain after each case.  
+*Reference:* Design note Section 4 (schema), Section 7 (RADAR worked example), api_contracts_final.md Sections 7–10.
 
 ---
 
@@ -49,7 +51,6 @@ Check constraints: `chk_xai_shap_values_array` (jsonb_typeof = 'array'), `chk_xa
 ---
 
 ## Case 1 — RADAR Worked Example (accepted)
-
 Design note Section 7 worked example. RADAR alarm, all fields valid.
 
 ```sql
@@ -103,7 +104,6 @@ ROLLBACK
 ---
 
 ## Case 2 — TELEMETRY Rule Alarm (accepted)
-
 TELEMETRY source: shap_values=[], top_features holds the parameter name.
 
 ```sql
@@ -147,7 +147,6 @@ ROLLBACK
 ---
 
 ## Case 3 — Non-Alarm Rejected (anomaly_label=0)
-
 anomaly_label=0 must violate chk_alerts_anomaly_label (which requires =1).
 
 ```sql
@@ -173,7 +172,6 @@ ROLLBACK
 ---
 
 ## Case 4 — top_features Out of Range (rejected)
-
 top_features with 0 entries and with 4 entries both violate chk_xai_top_features (length 1–3).
 
 ```sql
@@ -220,7 +218,6 @@ ROLLBACK
 ---
 
 ## Case 5 — model_version Too Long (rejected)
-
 model_version is varchar(20); a 21-character value must be rejected.
 
 ```sql
@@ -245,7 +242,6 @@ ROLLBACK
 ---
 
 ## Case 6 — ON CONFLICT DO NOTHING (replay-safe)
-
 Inserting the same (time, fused_event_id) twice must silently ignore the second insert.
 
 ```sql
@@ -282,7 +278,6 @@ ROLLBACK
 ---
 
 ## Case 7 — Endpoint 10 Join Returns One Row
-
 A join of anomaly_alerts and xai_explanations on (time, fused_event_id) returns exactly one row per alarm.
 
 ```sql
@@ -328,7 +323,6 @@ ROLLBACK
 ---
 
 ## Case 8 — EXPLAIN Shows idx_xai_fused Used
-
 A lookup by fused_event_id alone on xai_explanations must use idx_xai_fused.
 
 ```sql
@@ -351,19 +345,19 @@ Output:
 
 ## Summary
 
-| Case | Description                                     | Result   |
-| ---- | ----------------------------------------------- | -------- |
-| 1    | RADAR worked example (accepted)                 | **PASS** |
-| 2    | TELEMETRY rule alarm, shap_values=[] (accepted) | **PASS** |
-| 3    | anomaly_label=0 (rejected)                      | **PASS** |
-| 4    | top_features 0 or 4 entries (rejected)          | **PASS** |
-| 5    | model_version > 20 chars (rejected)             | **PASS** |
-| 6    | ON CONFLICT DO NOTHING — replay-safe            | **PASS** |
-| 7    | Endpoint 10 join returns one row                | **PASS** |
-| 8    | EXPLAIN shows idx_xai_fused used                | **PASS** |
+| Case | Description | Result |
+|------|-------------|--------|
+| 1 | RADAR worked example (accepted) | **PASS** |
+| 2 | TELEMETRY rule alarm, shap_values=[] (accepted) | **PASS** |
+| 3 | anomaly_label=0 (rejected) | **PASS** |
+| 4 | top_features 0 or 4 entries (rejected) | **PASS** |
+| 5 | model_version > 20 chars (rejected) | **PASS** |
+| 6 | ON CONFLICT DO NOTHING — replay-safe | **PASS** |
+| 7 | Endpoint 10 join returns one row | **PASS** |
+| 8 | EXPLAIN shows idx_xai_fused used | **PASS** |
 
 All 8 cases PASS. No rows remain in either table after any case (BEGIN … ROLLBACK method).
 
 ---
 
-_Verified 2026-12-07 via `docker exec dataforge-timescaledb psql`, never Adminer._
+*Verified 2026-12-07 via `docker exec dataforge-timescaledb psql`, never Adminer.*
