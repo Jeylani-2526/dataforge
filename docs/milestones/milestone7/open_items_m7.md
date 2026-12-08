@@ -4,7 +4,7 @@
 **Owner:** Abdalla
 **Milestone:** M7 · closed 22 November 2026, package written in M8 Week 29
 **Status:** Open — eleven items. Item 2 closed (M8W29T3), Item 3 closed by design. Items 1 and 4–11
-open.
+open; Item 1 moved to M9 (M8W31T3).
 **GitHub Path:** `/docs/milestones/milestone7/open_items_m7.md`
 
 **Amendment history:**
@@ -13,6 +13,8 @@ open.
   Item 10, Item 11 found while writing the package.
 - M8W29T3 (26 November 2026) — Item 2 closed: cause established; 2,058 further orphans from
   26 November recorded.
+- M8W31T3 (8 December 2026) — Item 1 moved to M9 after its 2 December trigger was missed. New
+  trigger set; two design points recorded for the build.
 
 ---
 
@@ -32,10 +34,41 @@ open.
 **Finding (M7W28T3):** the 18 November trigger was missed. M7 scores fused rows with a one-off
 batch scorer (`batch_score.py`), not inside the fusion stream.
 
-**Owner:** Abdalla · **Target:** M8 (M8W30T2, decision D3)
-**Trigger:** live scoring and explanations working in the fusion write path by Wednesday
-2 December. If not, scoring stays batch (`batch_score.py` plus an explanation backfill) and live
-wiring moves to M9.
+**Owner:** Abdalla · **Target:** M9 (was M8: M8W30T2, decision D3)
+**M8 trigger (missed):** live scoring and explanations working in the fusion write path by
+Wednesday 2 December. If not, scoring stays batch (`batch_score.py` plus an explanation backfill)
+and live wiring moves to M9.
+
+**Moved to M9 (M8W31T3, decided by Abdalla on 7 December 2026).** No Week 30 task was merged by
+2 December, and the explanation module (`xai.py`) that live explanations need did not exist. The
+trigger's fallback applies: scoring stays batch in M8. The module (M8W31T5) and the backfill
+(M8W31T6) stay in M8, so every alarm in the scoring window still gets a stored explanation.
+
+**Two design points for the M9 build:**
+
+1. **Features come from the staging rows.** Fusion reads only each sensor event's Kafka key and
+   timestamp (`prepare_sensor()`), so it holds no sensor values to score. The write step looks up
+   the matching rows in `raw_sensor_events_staging`, as `batch_score.py` does (M6W26T5,
+   decision A1). The telemetry rules need the device's full staging stream, not only its fused
+   rows (`m7w28t3_batch_scoring.md` Section 2.1). A fused row whose staging row is not there yet
+   is stored unscored and counted. It is never dropped, and never scored on missing values.
+2. **An alert is written only for a fused row that was really stored.** `write_fused_events()`
+   gives each row a new random `fused_event_id` on every write. When Spark replays a batch,
+   `ON CONFLICT DO NOTHING` skips the fused row, and an alert built from the same batch would
+   point to an id that does not exist. The insert therefore returns the stored rows
+   (`RETURNING fused_event_id, timestamp_ms`), and only those get an alert and an explanation, in
+   the same transaction.
+
+**Starts after:** `open_items_m6.md` Item 11 is closed for fusion and `spark-processor`
+(M8W31T7). If `spark-processor` stops silently, live scoring finds no features.
+
+**M9 trigger:** working by **Sunday 17 January 2027**, shown by SQL through `docker exec` on a live
+run of at least 60 minutes:
+- every fused row is scored when it is written, or counted as having no staging row at that time;
+- every alarm has exactly one alert and one explanation;
+- no alert points to a missing fused row, including after a fusion restart.
+
+If not, the M9 dashboard and demo use batch-scored rows and live wiring moves to M10.
 
 ## Item 2 — 37,060 Orphaned Fused Rows on Abdalla's Machine
 
@@ -187,8 +220,8 @@ happened.
 ## Inherited From `open_items_m6.md`
 
 M6 items stay in their own log. Those in M8's scope are carried by the M8 charter: Item 1
-(watermark decision, M8W29T2), Item 4 (mis-pairing, M8W31T3), Item 11 (fusion resilience,
-M8W30T3) and Item 12 (compose operability, M8W29T6). Items 8 and 13 were closed and Item 10's
+(watermark decision, M8W29T2), Item 4 (mis-pairing, moved to M10 by M8W31T3), Item 11 (fusion
+resilience, M8W30T3) and Item 12 (compose operability, M8W29T6). Items 8 and 13 were closed and Item 10's
 residual moved here by the M8W29T7 amendment to that log.
 
 ---
@@ -197,7 +230,7 @@ residual moved here by the M8W29T7 amendment to that log.
 
 | Item | Status | Owner | Target | Trigger |
 |---|---|---|---|---|
-| 1 Live scoring in fusion | Open | Abdalla | M8 | Working by 2 December, else M9 |
+| 1 Live scoring in fusion | Open, moved from M8 (M8W31T3) | Abdalla | M9 | Working by 17 January 2027, else M10 |
 | 2 37,060 orphaned rows | **Closed** (M8W29T3) — cause established | Abdalla | — | Met: staging empty 3 Oct – 11 Nov |
 | 3 Pre-alignment rows unscored | **Closed by design** | — | — | — |
 | 4 Second-machine aligned scoring | Open | Beyza | M8 | Model card matches; Section A checks pass |
