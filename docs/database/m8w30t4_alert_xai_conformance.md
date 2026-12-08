@@ -1,9 +1,9 @@
-# M8W30T4 — Alert and XAI Write-Path Conformance
+﻿# M8W30T4 â€” Alert and XAI Write-Path Conformance
 
-*Owner:* Beyza · *Milestone:* M8 · *Task:* M8W30T4  
+*Owner:* Beyza Â· *Milestone:* M8 Â· *Task:* M8W30T4  
 *Executed:* 2026-12-07 via `docker exec dataforge-timescaledb psql`  
-*Method:* INSERT inside BEGIN … ROLLBACK — no rows remain after each case.  
-*Reference:* Design note Section 4 (schema), Section 7 (RADAR worked example), api_contracts_final.md Sections 7–10.
+*Method:* INSERT inside BEGIN â€¦ ROLLBACK â€” no rows remain after each case.  
+*Reference:* Design note Section 4 (schema), Section 7 (RADAR worked example), api_contracts_final.md Sections 7â€“10.
 
 ---
 
@@ -27,7 +27,7 @@
 ```
 
 Indexes: `pk_anomaly_alerts` PRIMARY KEY (time, fused_event_id), `idx_alerts_fused_risk` (fused_event_id, risk_score DESC)  
-Check constraints: `chk_alerts_anomaly_label` (= 1), `chk_alerts_confidence` (0.0–1.0), `chk_alerts_risk_score` (0.0–1.0), `chk_alerts_status` (active/reviewed/closed)
+Check constraints: `chk_alerts_anomaly_label` (= 1), `chk_alerts_confidence` (0.0â€“1.0), `chk_alerts_risk_score` (0.0â€“1.0), `chk_alerts_status` (active/reviewed/closed)
 
 ### xai_explanations
 
@@ -44,13 +44,13 @@ Check constraints: `chk_alerts_anomaly_label` (= 1), `chk_alerts_confidence` (0.
 ```
 
 Indexes: `pk_xai_explanations` PRIMARY KEY (time, fused_event_id)  
-Check constraints: `chk_xai_shap_values_array` (jsonb_typeof = 'array'), `chk_xai_top_features` (array length 1–3)
+Check constraints: `chk_xai_shap_values_array` (jsonb_typeof = 'array'), `chk_xai_top_features` (array length 1â€“3)
 
-> **Note:** `source_type` column and `explanation_text` (renamed from `explanation_summary`) reflect schema changes applied to the live volume before this task ran. The migration file `m8w29_alerts_xai_tables.sql` does not yet include these changes — to be aligned in a follow-up migration.
+> **Note:** `source_type` column and `explanation_text` (renamed from `explanation_summary`) reflect schema changes applied to the live volume before this task ran. The migration file `m8w29_alerts_xai_tables.sql` does not yet include these changes â€” to be aligned in a follow-up migration.
 
 ---
 
-## Case 1 — RADAR Worked Example (accepted)
+## Case 1 â€” RADAR Worked Example (accepted)
 Design note Section 7 worked example. RADAR alarm, all fields valid.
 
 ```sql
@@ -99,11 +99,11 @@ INSERT 0 1
 ROLLBACK
 ```
 
-**Result: PASS** — all fields stored correctly; shap_count=3, top_count=3; ROLLBACK left no rows.
+**Result: PASS** â€” all fields stored correctly; shap_count=3, top_count=3; ROLLBACK left no rows.
 
 ---
 
-## Case 2 — TELEMETRY Rule Alarm (accepted)
+## Case 2 â€” TELEMETRY Rule Alarm (accepted)
 TELEMETRY source: shap_values=[], top_features holds the parameter name.
 
 ```sql
@@ -142,11 +142,11 @@ INSERT 0 1
 ROLLBACK
 ```
 
-**Result: PASS** — shap_values=[] accepted (jsonb_typeof='array' satisfied by empty array); top_features holds one entry; ROLLBACK left no rows.
+**Result: PASS** â€” shap_values=[] accepted (jsonb_typeof='array' satisfied by empty array); top_features holds one entry; ROLLBACK left no rows.
 
 ---
 
-## Case 3 — Non-Alarm Rejected (anomaly_label=0)
+## Case 3 â€” Non-Alarm Rejected (anomaly_label=0)
 anomaly_label=0 must violate chk_alerts_anomaly_label (which requires =1).
 
 ```sql
@@ -167,12 +167,12 @@ DETAIL:  Failing row contains (2026-12-01 10:02:00+00, f35f7db0-0000-0000-0000-0
 ROLLBACK
 ```
 
-**Result: PASS** — anomaly_label=0 correctly rejected by constraint.
+**Result: PASS** â€” anomaly_label=0 correctly rejected by constraint.
 
 ---
 
-## Case 4 — top_features Out of Range (rejected)
-top_features with 0 entries and with 4 entries both violate chk_xai_top_features (length 1–3).
+## Case 4 â€” top_features Out of Range (rejected)
+top_features with 0 entries and with 4 entries both violate chk_xai_top_features (length 1â€“3).
 
 ```sql
 BEGIN;
@@ -213,11 +213,11 @@ ERROR:  new row for relation "xai_explanations" violates check constraint "chk_x
 ROLLBACK
 ```
 
-**Result: PASS** — both 0 and 4 entries rejected by constraint.
+**Result: PASS** â€” both 0 and 4 entries rejected by constraint.
 
 ---
 
-## Case 5 — model_version Too Long (rejected)
+## Case 5 â€” model_version Too Long (rejected)
 model_version is varchar(20); a 21-character value must be rejected.
 
 ```sql
@@ -237,11 +237,11 @@ ERROR:  value too long for type character varying(20)
 ROLLBACK
 ```
 
-**Result: PASS** — 21-character model_version correctly rejected.
+**Result: PASS** â€” 21-character model_version correctly rejected.
 
 ---
 
-## Case 6 — ON CONFLICT DO NOTHING (replay-safe)
+## Case 6 â€” ON CONFLICT DO NOTHING (replay-safe)
 Inserting the same (time, fused_event_id) twice must silently ignore the second insert.
 
 ```sql
@@ -273,11 +273,11 @@ INSERT 0 0
 ROLLBACK
 ```
 
-**Result: PASS** — second insert silently ignored; COUNT=1 confirms no duplicate. T2's replay path is safe.
+**Result: PASS** â€” second insert silently ignored; COUNT=1 confirms no duplicate. T2's replay path is safe.
 
 ---
 
-## Case 7 — Endpoint 10 Join Returns One Row
+## Case 7 â€” Endpoint 10 Join Returns One Row
 A join of anomaly_alerts and xai_explanations on (time, fused_event_id) returns exactly one row per alarm.
 
 ```sql
@@ -318,11 +318,11 @@ INSERT 0 1
 ROLLBACK
 ```
 
-**Result: PASS** — join returns exactly one row per alarm pair.
+**Result: PASS** â€” join returns exactly one row per alarm pair.
 
 ---
 
-## Case 8 — EXPLAIN Shows idx_xai_fused Used
+## Case 8 â€” EXPLAIN Shows idx_xai_fused Used
 A lookup by fused_event_id alone on xai_explanations must use idx_xai_fused.
 
 ```sql
@@ -332,14 +332,17 @@ EXPLAIN SELECT * FROM xai_explanations WHERE fused_event_id = 'f35f7db0-0000-000
 Output:
 
 ```
-                                    QUERY PLAN
-----------------------------------------------------------------------------------
- Index Scan using idx_xai_fused on xai_explanations
-   (cost=0.15..8.17 rows=1 width=200)
-   Index Cond: (fused_event_id = 'f35f7db0-0000-0000-0000-000000000007'::uuid)
+                                          QUERY PLAN
+-----------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on _hyper_10_29_chunk  (cost=1.26..3.40 rows=2 width=186)
+   Recheck Cond: (fused_event_id = 'f35f7db0-0000-0000-0000-000000000007'::uuid)
+   ->  Bitmap Index Scan on _hyper_10_29_chunk_idx_xai_fused  (cost=0.00..1.26 rows=2 width=0)
+         Index Cond: (fused_event_id = 'f35f7db0-0000-0000-0000-000000000007'::uuid)
+(4 rows)
+```
 ```
 
-**Result: PASS** — idx_xai_fused used for fused_event_id lookup.
+**Result: PASS** â€” idx_xai_fused used for fused_event_id lookup.
 
 ---
 
@@ -352,12 +355,13 @@ Output:
 | 3 | anomaly_label=0 (rejected) | **PASS** |
 | 4 | top_features 0 or 4 entries (rejected) | **PASS** |
 | 5 | model_version > 20 chars (rejected) | **PASS** |
-| 6 | ON CONFLICT DO NOTHING — replay-safe | **PASS** |
+| 6 | ON CONFLICT DO NOTHING â€” replay-safe | **PASS** |
 | 7 | Endpoint 10 join returns one row | **PASS** |
 | 8 | EXPLAIN shows idx_xai_fused used | **PASS** |
 
-All 8 cases PASS. No rows remain in either table after any case (BEGIN … ROLLBACK method).
+All 8 cases PASS. No rows remain in either table after any case (BEGIN â€¦ ROLLBACK method).
 
 ---
 
 *Verified 2026-12-07 via `docker exec dataforge-timescaledb psql`, never Adminer.*
+
