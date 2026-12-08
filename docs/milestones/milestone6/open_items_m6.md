@@ -5,7 +5,8 @@
 **Milestone:** M6 · Week 26
 **Status:** Open — fourteen items. Item 9 resolved (`83d9a11`, completed after M6W26T7). Item 10 closed for M7 by M6W26T5;
 its residual moved to `open_items_m7.md` Item 10. Items 8 and 13 closed at M7 close (M8W29T7).
-Item 2 closed as superseded (M8W29T2). Items 1, 3–7, 11, 12 and 14 open.
+Item 2 closed as superseded (M8W29T2). Items 1, 3–7, 11, 12 and 14 open; Item 4 moved to M10
+(M8W31T3).
 **GitHub Path:** `/docs/milestones/milestone6/open_items_m6.md`
 
 **Amendment history:**
@@ -27,6 +28,8 @@ Item 2 closed as superseded (M8W29T2). Items 1, 3–7, 11, 12 and 14 open.
   the same way the same day.
 - M8W29T2 amendment (26 November 2026) — Item 1 decided (adaptive threshold, `min` kept, 30 s
   warning), implementation stays M10; Item 2 closed as superseded.
+- M8W31T3 amendment (8 December 2026) — Item 4 moved to M10, not measured in M8. Its method is
+  corrected: the late-shift injection cannot show a wrong pair.
 
 ---
 
@@ -93,9 +96,36 @@ that is not a measurement.
 
 **Why it matters more now:** a mis-paired row scored in M7 gets the wrong sensor's features.
 
-**Owner:** Abdalla · **Target:** M8
-**Trigger:** compare the ALICE event time with the sensor's **payload** `timestamp_ms` (from
-staging) rather than its Kafka timestamp, under the M6W23T3 injection mode.
+**Owner:** Abdalla · **Target:** M10 (was M8)
+**M8 trigger (not run):** compare the ALICE event time with the sensor's **payload**
+`timestamp_ms` (from staging) rather than its Kafka timestamp, under the M6W23T3 injection mode.
+
+**Moved to M10 (M8W31T3, decided by Abdalla on 7 December 2026).** Moved before its 11 December
+trigger, to make room for the Week 30 work carried into Week 31. It is not one of M8's success
+criteria, and the M8 charter already names M10 as the fallback. Mis-pairing stays unquantified
+until then.
+
+**Method corrected.** The comparison only works if the payload and Kafka timestamps differ. The
+M6W23T3 injector (`injection.py`) has two modes, and only one of them separates the two:
+
+| Mode | Payload timestamp | Kafka timestamp | Can the comparison show a wrong pair? |
+|---|---|---|---|
+| Late shift (`SENSOR_LATE_*`) | Moved back | Set to the same moved value | **No** — the true time is lost, so every pair looks correct |
+| Reorder buffer (`SENSOR_DISORDER_*`) | Unchanged (time of creation) | Time of release from the buffer | **Yes**, if records are held for more than 500 ms |
+
+- **Reorder buffer:** needs no code change. M6W23T4 used a buffer of 2 (held about 400 ms) and
+  noted that 8 would push records outside the window. The delay is set only indirectly, by
+  fraction and buffer size, and a held record pairs with a *newer* ALICE event, not an older one.
+- **New option that shifts only the Kafka timestamp:** a small producer change. It gives a known
+  delay and can reproduce the *older*-event case in this item's finding.
+
+M10 chooses between them. The late shift must be off in either case.
+
+**M10 trigger:** with Item 1's implementation, one run with injection off and one with the chosen
+mode. Report the share of fused rows where `fused_events.timestamp_ms` and the sensor's payload
+`timestamp_ms` in staging are more than 500 ms apart, next to the watermark gap during the run
+(`m8w29t2_watermark_decision.md` Section 5). `fused_events.timestamp_ms` is the ALICE event's Kafka
+time; the ALICE payload time is the original 2010 collision time and cannot be used here.
 
 ## Item 5 — Fused-Path Latency Above the ≤500 ms Bar
 
@@ -319,7 +349,7 @@ change. Labels in the live stream (M6W26T5 option B2) travel with it.
 | 1 Effective watermark | Decided (M8W29T2); open for M10 | Abdalla | M10 | Gap logged per batch, 30 s warning |
 | 2 Drop boundary | **Closed** — superseded (M8W29T2) | Abdalla | — | — |
 | 3 Batch commit lag | Open | Abdalla | M10 | Next throughput benchmark |
-| 4 Silent mis-pairing | Open, unquantified | Abdalla | M8 | Payload-timestamp comparison under injection |
+| 4 Silent mis-pairing | Open, unquantified; moved from M8 (M8W31T3) | Abdalla | M10 | Payload-timestamp comparison, reorder buffer or Kafka-only shift |
 | 5 Fused-path latency | Open, structural | Abdalla | M10 | M10 latency framing |
 | 6 Heartbeat mismatches | Open | Beyza | M9 | Fusion Monitor work |
 | 7 Alignment side table | Deferred | Beyza | M9 | Fusion Monitor page |
