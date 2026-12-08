@@ -2,6 +2,8 @@
 
 > **Revision note (2 July 2026):** Three corrections applied: (1) Endpoint 3 `latency_ms`/`data_loss_pct` module attribution corrected (was swapped, inconsistent with Endpoints 4/11/12/15 in this same document), (2) Endpoint 13 `latency_p95_ms` source updated to reflect the `perf_1min` CAGG's corrected `percentile_agg` implementation (extraction via `approx_percentile`, not a direct float read), (3) explicit WebSocket M1-design-rationale confirmation note added ahead of Endpoint 5, per the Week 8 locked decision.
 
+> **Revision note (7 December 2026 — M8W30T6):** Four corrections applied: (1) `explanation_summary` renamed to `explanation_text` in Endpoints 5 and 6 to match live `anomaly_alerts` schema, (2) Endpoint 10 `top_features` Notes corrected from "Top 3" to "Up to 3" to reflect `chk_xai_top_features` constraint (1–3), (3) Endpoint 10 `shap_values` Notes expanded with format and direction semantics, (4) Endpoint 10 TELEMETRY source-type note and worked example added. `critical_count` definition (`risk_score > 0.7 AND status=active`) retained pending Abdalla confirmation Thursday.
+
 **Cross-check rules:**
 - `fused_event_id` = primary linkage key in all alerts and XAI responses (not `event_id`)
 - `data_loss_pct` and `latency_ms` = pipeline-written in all payloads
@@ -97,7 +99,7 @@
 | `alerts[].risk_score` | float | `anomaly_alerts.risk_score` | |
 | `alerts[].confidence` | float | `anomaly_alerts.confidence` | |
 | `alerts[].status` | string | `anomaly_alerts.status` | active / reviewed / closed |
-| `alerts[].explanation_summary` | string | `anomaly_alerts.explanation_summary` | Nullable |
+| `alerts[].explanation_text` | string | `anomaly_alerts.explanation_text` | Nullable |
 | `total_active` | int | COUNT | status=active |
 | `critical_count` | int | COUNT | risk_score > 0.7 AND status=active |
 
@@ -120,7 +122,7 @@
 | `alerts[].confidence` | float | `anomaly_alerts.confidence` | |
 | `alerts[].model_version` | string | `anomaly_alerts.model_version` | |
 | `alerts[].status` | string | `anomaly_alerts.status` | |
-| `alerts[].explanation_summary` | string | `anomaly_alerts.explanation_summary` | Nullable |
+| `alerts[].explanation_text` | string | `anomaly_alerts.explanation_text` | Nullable |
 | `pagination.page` | int | — | |
 | `pagination.total` | int | — | |
 
@@ -192,11 +194,32 @@
 | `source_type` | string | `anomaly_alerts.source_type` | Joined |
 | `timestamp_ms` | long | `anomaly_alerts.time` | Joined |
 | `explanation_text` | string | `xai_explanations.explanation_text` | |
-| `shap_values` | array | `xai_explanations.shap_values` | JSONB — [{feature, shap_value, direction}] |
-| `top_features` | array | `xai_explanations.top_features` | Top 3 precomputed |
+| `shap_values` | array | `xai_explanations.shap_values` | JSONB — `[{feature, shap_value, direction}]`; all model features sorted by shap_value descending; positive direction = toward alarm; empty array `[]` for TELEMETRY source (no SHAP available) |
+| `top_features` | array | `xai_explanations.top_features` | Up to 3 precomputed; array length 1–3 enforced by `chk_xai_top_features` |
 | `model_version` | string | `xai_explanations.model_version` | |
 
 **Error 404:** XAI not yet available for this event.
+
+**Source-type note:** For `source_type = TELEMETRY`, `shap_values` is always `[]` — TELEMETRY events do not produce SHAP output. `top_features` contains the single feature name used for scoring (e.g. `["sequence_number"]`). This is valid and expected; the XAI panel should render accordingly.
+
+**Worked example (RADAR):**
+```json
+{
+  "fused_event_id": "550e8400-e29b-41d4-a716-446655440000",
+  "risk_score": 0.91,
+  "anomaly_label": 1,
+  "source_type": "RADAR",
+  "timestamp_ms": 1749254400000,
+  "explanation_text": "High anomaly probability driven by azimuth deviation and signal strength drop.",
+  "shap_values": [
+    {"feature": "azimuth_deviation", "shap_value": 0.43, "direction": "positive"},
+    {"feature": "signal_strength",   "shap_value": 0.31, "direction": "positive"},
+    {"feature": "range_rate",        "shap_value": 0.12, "direction": "positive"}
+  ],
+  "top_features": ["azimuth_deviation", "signal_strength", "range_rate"],
+  "model_version": "combined-m7w28t1-v2"
+}
+```
 
 ---
 
