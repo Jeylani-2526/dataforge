@@ -3,8 +3,8 @@
 **Originating Task ID:** M8W29T7 (planned as M7W28T4)
 **Owner:** Abdalla
 **Milestone:** M7 · closed 22 November 2026, package written in M8 Week 29
-**Status:** Open — eleven items. Item 2 closed (M8W29T3), Item 3 closed by design. Items 1 and 4–11
-open; Item 1 moved to M9 (M8W31T3).
+**Status:** Open — eleven items. Item 2 closed (M8W29T3), Item 3 closed by design, Item 5 closed
+(M8W31T2). Items 1, 4 and 6–11 open; Item 1 moved to M9 (M8W31T3).
 **GitHub Path:** `/docs/milestones/milestone7/open_items_m7.md`
 
 **Amendment history:**
@@ -15,6 +15,7 @@ open; Item 1 moved to M9 (M8W31T3).
   26 November recorded.
 - M8W31T3 (8 December 2026) — Item 1 moved to M9 after its 2 December trigger was missed. New
   trigger set; two design points recorded for the build.
+- M8W31T2 (8 December 2026) — Item 5 closed: tie-break rule recorded.
 
 ---
 
@@ -153,6 +154,14 @@ record gets exactly 1.0, so the strongest alarms tie.
 **Trigger:** a tie-break in the explanation layer — SHAP or the raw detector scores — that orders
 alarms with `risk_score` = 1.0.
 
+**Closed (M8W31T2, 8 December 2026).** Rule and SQL: `m8w29t1_xai_design.md` Section 5.3.
+- **Inside RADAR or inside LIDAR:** the sum of the stored `shap_value`s, highest first. It
+  separates 295 of 298 RADAR and 300 of 300 LIDAR test-set alarms at 1.0. No new column.
+- **TELEMETRY, and any list that mixes sensors:** newest first (decided by Abdalla). TELEMETRY has
+  no SHAP values, and the sum cannot be compared between sensors.
+
+The dashboard applies the rule when the alerts endpoints are built in M9.
+
 ## Item 6 — `critical_count` Does Not Fit the v2 Risk Scale (Limit 7)
 
 **Finding (M7 evaluation report, Limit 7):** the API contract defines `critical_count` as
@@ -234,7 +243,7 @@ residual moved here by the M8W29T7 amendment to that log.
 | 2 37,060 orphaned rows | **Closed** (M8W29T3) — cause established | Abdalla | — | Met: staging empty 3 Oct – 11 Nov |
 | 3 Pre-alignment rows unscored | **Closed by design** | — | — | — |
 | 4 Second-machine aligned scoring | Open | Beyza | M8 | Model card matches; Section A checks pass |
-| 5 Saturated risk scores | Open | Abdalla | M8 | Tie-break in the explanation layer |
+| 5 Saturated risk scores | **Closed** (M8W31T2) | Abdalla | — | Met: SHAP sum inside one sensor, newest first otherwise |
 | 6 `critical_count` on v2 scale | Open | Beyza | M8 → M9 | Definition agreed and in the contract |
 | 7 Telemetry timestamp rule | Open | Abdalla | M10 | Throughput benchmark |
 | 8 Harder evaluation set | Open | Abdalla | M10 | Subtler anomalies, re-evaluation |

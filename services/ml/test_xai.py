@@ -1,10 +1,11 @@
-"""M8W31T5 — tests for the explanation module. Numbers 1-6 are design note Section 11.
+"""M8W31T5 / M8W31T2 — tests for the explanation module. Numbers 1-6 are design note Section 11.
 
 The database does not check what is inside shap_values, so these tests are the only guard.
 shap is imported directly, not with importorskip: a skipped test here would guard nothing.
 """
 
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +22,8 @@ from xai_probe import expected_path_length  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKED_EXAMPLE = "f35f7db0-6e34-4c9e-a9b7-2cdafd71db3f"
+# "(99.50 %; usually 24.01 to 95.79 %)" -> value, word, low, high
+NUMBERS = re.compile(r"\((-?[\d.]+)[^;]*; (normal|usually) (-?[\d.]+) to (-?[\d.]+)")
 
 
 class Stream:
@@ -108,14 +111,15 @@ def test_4_telemetry_names_the_rule_or_the_parameter(streams):
 
 
 def test_4_rule_text():
-    row = {"sequence_number": 46, "timestamp_ms": 9000,
-           "previous": {"sequence_number": 41, "timestamp_ms": 9000}}
+    row = {"device_id": "UAV-01", "sequence_number": 46, "timestamp_ms": 1794467160123,
+           "previous": {"sequence_number": 41, "timestamp_ms": 1794467160500}}
     assert xai.rule_sentence("sequence_gap", row) == \
-        "4 readings are missing between sequence_number 41 and 46"
+        "4 readings are missing from device UAV-01, between number 41 and number 46"
     assert xai.rule_sentence("sequence_gap", dict(row, sequence_number=43)) == \
-        "1 reading is missing between sequence_number 41 and 43"
-    assert xai.rule_sentence("timestamp_not_advancing", row) == \
-        "timestamp_ms did not advance (9000; previous reading 9000)"
+        "1 reading is missing from device UAV-01, between number 41 and number 43"
+    assert xai.rule_sentence("timestamp_not_advancing", row) == (
+        "the clock of device UAV-01 did not advance "
+        "(this reading 07:06:00.123 UTC; the one before it 07:06:00.500 UTC)")
 
 
 def test_5_worked_example_reproduces_exactly(streams):
@@ -129,10 +133,11 @@ def test_5_worked_example_reproduces_exactly(streams):
     ]
     assert x["top_features"] == ["velocity_ms", "bearing_deg"]
     assert alert["explanation_summary"] == (
-        "RADAR alarm: velocity_ms is far above normal (1400.68 m/s; typical 100.25 m/s).")
+        "RADAR alarm: velocity is far above its normal range "
+        "(1400.68 m/s; normal -100.00 to 299.99 m/s).")
     assert x["explanation_text"] == alert["explanation_summary"] + (
-        " Also contributing: bearing_deg. "
-        "z-score check: velocity_ms is 13.0 times its normal spread above typical.")
+        " Also contributing: bearing. "
+        "Second check (z-score): velocity is 13.0 times its normal spread from typical.")
     assert (alert["risk_score"], alert["confidence"]) == (1.0, 1.0)
 
 
@@ -174,7 +179,7 @@ def test_below_normal_still_has_a_positive_direction(streams):
     """A velocity spike can be negative: the text says below, the direction stays positive."""
     s = streams["radar"]
     low = [x for (_, x), t in zip(s.pairs, s.alarm_types)
-           if t == "velocity_spike" and "velocity_ms is far below normal" in x["explanation_text"]]
+           if t == "velocity_spike" and "velocity is far below its normal" in x["explanation_text"]]
     assert low
     for x in low:
         assert x["shap_values"][0]["feature"] == "velocity_ms"
@@ -200,3 +205,96 @@ def test_a_push_that_rounds_to_zero_is_not_a_top_feature():
 def test_z_score_feature_is_named_when_no_feature_pushes():
     _, top = xai.rank_features(["a", "b"], np.array([-0.2, -0.1]), {"zscore": "a"})
     assert top == ["a"]
+
+
+# --- M8W31T2: operator text and tie-break ---
+
+def test_injected_anomalies_read_out_of_range_and_false_alarms_do_not(streams):
+    for s in streams.values():
+        for (alert, x), kind, why in zip(s.pairs, s.alarm_types, s.reasons):
+            if why.startswith("rule:"):
+                continue
+            borderline = "no reading is out of range" in alert["explanation_summary"]
+            assert borderline == (kind == "normal")
+            assert borderline == x["explanation_text"].endswith(f"{xai.BORDERLINE}.")
+
+
+@pytest.mark.parametrize("name", fa.STREAMS)
+def test_the_reading_lies_outside_the_range_shown_next_to_it(streams, name):
+    checked = 0
+    for alert, _ in streams[name].pairs:
+        found = NUMBERS.search(alert["explanation_summary"])
+        if found is None or "Unusual combination" in alert["explanation_summary"]:
+            continue
+        value, low, high = (float(found.group(i)) for i in (1, 3, 4))
+        assert value <= low or value >= high, alert["explanation_summary"]
+        checked += 1
+    assert checked > 150
+
+
+@pytest.mark.parametrize("name", fa.STREAMS)
+def test_text_uses_plain_names_only(streams, name):
+    for _, x in streams[name].pairs:
+        assert "_" not in x["explanation_text"]
+
+
+def test_every_reading_has_a_plain_name_and_a_normal_range(monkeypatch):
+    monkeypatch.chdir(ROOT)
+    expected = {*fa.FEATURES["radar"], *fa.FEATURES["lidar"], *fa.load_value_stats()}
+    assert set(xai.PLAIN) == set(xai.load_ranges()) == expected
+
+
+def test_committed_ranges_match_the_training_data(monkeypatch):
+    monkeypatch.chdir(ROOT)
+    built, committed = xai.build_ranges(), xai.load_ranges()
+    for name, r in built.items():
+        assert r == pytest.approx(committed[name], abs=1e-3), name
+
+
+def test_levels_and_wording():
+    r = {"min": 20.0, "p5": 24.0, "median": 60.0, "p95": 96.0, "max": 100.0}
+    cases = {
+        150.0: ("out", "battery level is far above its normal range "
+                       "(150.00 %; normal 20.00 to 100.00 %)"),
+        104.0: ("out", "battery level is above its normal range "
+                       "(104.00 %; normal 20.00 to 100.00 %)"),
+        100.5: ("edge", "battery level, high (100.50 %; usually 24.00 to 96.00 %)"),
+        21.0: ("edge", "battery level, low (21.00 %; usually 24.00 to 96.00 %)"),
+        90.0: ("usual", "battery level, high (90.00 %; usually 24.00 to 96.00 %)"),
+    }
+    for value, expected in cases.items():
+        assert xai.describe("battery_pct", value, r) == expected
+
+
+def test_lead_never_claims_all_readings_are_in_range_when_one_is_not():
+    r = {"min": 0.0, "p5": 5.0, "median": 50.0, "p95": 95.0, "max": 100.0}
+    ranges = {"velocity_ms": r, "range_m": r}
+    lead = xai.lead_sentence("velocity_ms", {"velocity_ms": 99.0, "range_m": 50.0}, ranges)
+    assert lead == ("no reading is out of range. Most unusual: velocity, high "
+                    "(99.00 m/s; usually 5.00 to 95.00 m/s)", True)
+    lead = xai.lead_sentence("velocity_ms", {"velocity_ms": 80.0, "range_m": 50.0}, ranges)
+    assert lead[0].startswith("no reading is out of range. Unusual combination, led by: velocity")
+    lead = xai.lead_sentence("velocity_ms", {"velocity_ms": 99.0, "range_m": 900.0}, ranges)
+    assert lead == ("most unusual: velocity, high (99.00 m/s; usually 5.00 to 95.00 m/s)", False)
+
+
+def test_bearing_is_near_north_not_high_or_low(streams):
+    ranges = streams["radar"].explainer.ranges["bearing_deg"]
+    for value in (0.49, 359.5):
+        assert xai.describe("bearing_deg", value, ranges)[1].startswith("bearing, near north (")
+
+
+def test_point_count_is_shown_in_points():
+    r = {"min": np.log1p(10000), "p5": np.log1p(19000), "median": np.log1p(100000),
+         "p95": np.log1p(190000), "max": np.log1p(200000)}
+    assert xai.describe("log_point_count", np.log1p(1), r)[1] == (
+        "point count is far below its normal range (1 point; normal 10000 to 200000 points)")
+
+
+@pytest.mark.parametrize("name", ["radar", "lidar"])
+def test_stored_shap_sum_orders_alarms_that_share_risk_1(streams, name):
+    """The tie-break inside one sensor (open_items_m7.md Item 5)."""
+    sums = [round(sum(f["shap_value"] for f in x["shap_values"]), 4)
+            for a, x in streams[name].pairs if a["risk_score"] == 1.0]
+    assert len(sums) > 250
+    assert len(set(sums)) >= 0.98 * len(sums)
