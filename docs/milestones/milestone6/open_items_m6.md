@@ -5,8 +5,8 @@
 **Milestone:** M6 · Week 26
 **Status:** Open — fourteen items. Item 9 resolved (`83d9a11`, completed after M6W26T7). Item 10 closed for M7 by M6W26T5;
 its residual moved to `open_items_m7.md` Item 10. Items 8 and 13 closed at M7 close (M8W29T7).
-Item 2 closed as superseded (M8W29T2). Items 1, 3–7, 11, 12 and 14 open; Item 4 moved to M10
-(M8W31T3).
+Item 2 closed as superseded (M8W29T2). Item 11 closed (M8W31T7). Items 1, 3–7, 12 and 14 open;
+Item 4 moved to M10 (M8W31T3).
 **GitHub Path:** `/docs/milestones/milestone6/open_items_m6.md`
 
 **Amendment history:**
@@ -30,6 +30,9 @@ Item 2 closed as superseded (M8W29T2). Items 1, 3–7, 11, 12 and 14 open; Item 
   warning), implementation stays M10; Item 2 closed as superseded.
 - M8W31T3 amendment (8 December 2026) — Item 4 moved to M10, not measured in M8. Its method is
   corrected: the late-shift injection cannot show a wrong pair.
+- M8W31T7 amendment (9 December 2026) — Item 11 closed: 30-day Kafka retention, exit code 1 with
+  `restart: on-failure:3` for fusion and `spark-processor`, topics created by `kafka-init`. Each
+  fault provoked once (`m8w31t7_stream_resilience.md`).
 
 ---
 
@@ -269,6 +272,18 @@ same silent stop. With fusion still running, every fused row from then on had no
 (2,058 orphans; `open_items_m7.md` Item 2). **Scope extended:** the fix covers
 `spark-processor` as well as fusion — fixing fusion alone does not prevent orphans.
 
+**Closed (M8W31T7, 9 December 2026):** all three triggers met, for both services, and each fault
+provoked once by `scripts/stream_resilience_check.sh` on a separate test stack (commit `08a2c07`,
+12 of 12 checks passed). Recorded in `docs/milestones/milestone8/m8w31t7_stream_resilience.md`.
+
+| Trigger | Fix | Proof |
+|---|---|---|
+| (a) Retention | `KAFKA_LOG_RETENTION_HOURS: 720` (30 days; longest pause so far 21 days). The checkpoint reset is documented as the recovery for a longer pause (Section 4 of the T7 note). | Broker reports `log.retention.hours=720`. After the 26 November fault was reproduced, the reset brought both services back. |
+| (b) Non-zero exit | Both services exit with code 1 when a query fails or ends by itself; `spark-processor` stops all its queries when one dies. `restart: "on-failure:3"` on both. | Database stopped: `spark-processor` exited 1, restarted, resumed. Messages deleted: both exited 1 and gave up after 3 restarts. Clean stop: exit 0, no restart. |
+| (c) Topics first | One-shot `kafka-init` service creates the four topics; both services wait for it. | Empty Kafka, no producers: both ran with 0 restarts and no `UnknownTopicOrPartition`. |
+
+`failOnDataLoss` stays `true`: lost data still stops the services, now visibly (`Exited (1)`).
+
 ## Item 12 — Compose and Environment Operability
 
 Five small issues, one owner:
@@ -357,7 +372,7 @@ change. Labels in the live stream (M6W26T5 option B2) travel with it.
 | 9 `init-db.sql` regression | **Resolved** (`83d9a11` + policy fix) | Abdalla | — | Fresh start re-run clean |
 | 10 Feature access | **Closed for M7** | — | — | M6W26T5 |
 | 10 residual: staging retention | **Moved** to `open_items_m7.md` Item 10 | Beyza | M9 | Rule documented |
-| 11 Checkpoint, retention, topic race | Open | Abdalla | M8 | Retention set; non-zero exit; topics pre-exist |
+| 11 Checkpoint, retention, topic race | **Closed** (M8W31T7) | Abdalla | — | Retention 30 days; exit 1 + restart; `kafka-init` |
 | 12 Compose operability | Open | Omer | M8 | README section + references fixed |
 | 13 Omer's capacity | **Closed** at M7 close | Abdalla | — | Trigger met (M8W29T7) |
 | 14 Cross-sensor detection | Open | Abdalla | M10 | Emrah's answer |
