@@ -20,7 +20,7 @@ volumes:
   timescaledb-data:
   kafka-data:
   spark-checkpoints:   # M6W21T2: Spark streaming offsets + state; survives container restarts
-  fusion-checkpoints:  # M6W22T3: fusion-engine join + aggregation state; reset procedure in M6W21T2
+  fusion-checkpoints:  # M6W22T3: fusion-engine join + aggregation state; reset: m8w31t7_stream_resilience.md
 
 services:
   # ---------------------------------------------------------------------------
@@ -44,6 +44,9 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      # M8W31T7: 30 days, not the 7-day default. A checkpoint can only resume if Kafka still
+      # holds its offsets, so this must outlast the longest pause (21 days so far).
+      KAFKA_LOG_RETENTION_HOURS: 720
       CLUSTER_ID: "tZ0EOM6NQomKP3ihd1RcPQ"
     volumes:
       - kafka-data:/var/lib/kafka/data
@@ -58,6 +61,25 @@ services:
       interval: 15s
       timeout: 10s
       retries: 5
+
+  # M8W31T7: creates the four topics before fusion and spark-processor subscribe, so a fresh
+  # Kafka does not fail them with UnknownTopicOrPartition. Existing topics are left as they are.
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: dataforge-kafka-init
+    networks: [dataforge-net]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        for topic in alice-events sensor-radar sensor-lidar sensor-telemetry; do
+          kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists \
+            --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+        kafka-topics --bootstrap-server kafka:29092 --describe --topic 'alice-events|sensor-.*'
 
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
@@ -202,9 +224,14 @@ services:
     networks: [dataforge-net]
     # M5 Item 9: Docker's default 10 s killed Spark mid-stop (exit 137).
     stop_grace_period: 30s
+    # M8W31T7: a failed query exits with code 1. Three tries only: a restart cannot bring back
+    # messages Kafka has deleted, and then the checkpoint reset is the fix.
+    restart: "on-failure:3"
     depends_on:
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       timescaledb:
         condition: service_healthy
     environment:
@@ -246,10 +273,14 @@ services:
     networks: [dataforge-net]
 
     stop_grace_period: 30s
+    # M8W31T7: same as spark-processor.
+    restart: "on-failure:3"
 
     depends_on:
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       timescaledb:
         condition: service_healthy
     environment:
