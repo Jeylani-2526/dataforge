@@ -52,7 +52,7 @@ WATERMARK_DELAY_SECONDS = int(os.environ.get("WATERMARK_DELAY_SECONDS", "5"))
 # Spark's default of 200 shuffle partitions made every windowed trigger run 200
 # tiny stateful tasks, starving the staging writes (M5W20T1). Keep it near the
 # core count. Stateful queries lock this value into their checkpoint: changing it
-# needs a checkpoint reset (docs/milestones/milestone6/m6w21t2_checkpoint_restart_test.md).
+# needs a checkpoint reset (docs/milestones/milestone8/m8w31t7_stream_resilience.md Section 4).
 SPARK_SHUFFLE_PARTITIONS = int(os.environ.get("SPARK_SHUFFLE_PARTITIONS", "8"))
 
 # Max Kafka records per micro-batch, per query (0 = unlimited). 50,000 = the
@@ -182,7 +182,7 @@ def _handle_shutdown(signum, frame):
 
 def _shutdown(spark: SparkSession):
     t0 = time.perf_counter()
-    log.info("Shutdown requested — stopping active streaming queries.")
+    log.info("Stopping streaming queries.")
     # Stopped in parallel so the total stays within stop_grace_period.
     threads = [
         threading.Thread(target=_stop_query, args=(q,)) for q in spark.streams.active
@@ -193,24 +193,29 @@ def _shutdown(spark: SparkSession):
         t.join()
     _close_persistent_connections()
     spark.stop()
-    log.info("Clean shutdown complete in %.1f s.", time.perf_counter() - t0)
+    log.info("Shutdown complete in %.1f s.", time.perf_counter() - t0)
 
 
 def await_queries(spark: SparkSession):
-    """Keeps running while queries are active; a failed query is logged without stopping the others."""
-    while spark.streams.active and not _stop_requested.is_set():
+    """Blocks until a stop request (returns 0) or until any query ends by itself (returns 1).
+
+    One dead query stops them all: a dead staging write must not look healthy while the other
+    queries run (open_items_m6 Item 11). The non-zero exit lets restart: on-failure act.
+    """
+    code = 0
+    while not _stop_requested.is_set():
         try:
-            spark.streams.awaitAnyTermination(
-                1
-            )  # short waits so a stop request is seen within 1 s
+            # Short waits, so a stop request is seen within 1 s.
+            if spark.streams.awaitAnyTermination(1):
+                log.error("A streaming query stopped by itself — exiting with code 1.")
+                code = 1
+                break
         except Exception as e:
-            log.error("A streaming query terminated with an exception: %s", e)
-            spark.streams.resetTerminated()
-    if _stop_requested.is_set():
-        _shutdown(spark)
-    else:
-        _close_persistent_connections()
-        log.info("No active streaming queries remain — exiting.")
+            log.error("A streaming query failed — exiting with code 1: %s", e)
+            code = 1
+            break
+    _shutdown(spark)
+    return code
 
 
 def checkpoint_path(query_name: str) -> str:
@@ -646,10 +651,8 @@ def run():
         .start()
     )
 
-    # resetTerminated() is required inside await_queries(): without it,
-    # awaitAnyTermination() re-raises the same failure in a tight loop.
-    await_queries(spark)
+    return await_queries(spark)
 
 
 if __name__ == "__main__":
-    run()
+    sys.exit(run())

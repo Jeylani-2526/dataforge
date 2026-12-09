@@ -8,6 +8,7 @@ parameter comes from that note; nothing here is re-decided.
 import logging
 import os
 import signal
+import sys
 import threading
 import time
 
@@ -83,7 +84,7 @@ def _stop_query(q):
 
 def _shutdown(spark: SparkSession, close_connections):
     t0 = time.perf_counter()
-    log.info("Shutdown requested — stopping active streaming queries.")
+    log.info("Stopping streaming queries.")
     threads = [
         threading.Thread(target=_stop_query, args=(q,)) for q in spark.streams.active
     ]
@@ -93,7 +94,23 @@ def _shutdown(spark: SparkSession, close_connections):
         t.join()
     close_connections()
     spark.stop()
-    log.info("Clean shutdown complete in %.1f s.", time.perf_counter() - t0)
+    log.info("Shutdown complete in %.1f s.", time.perf_counter() - t0)
+
+
+def wait_for_query(query):
+    """Blocks until a stop request (returns 0) or until the query ends by itself (returns 1).
+
+    A non-zero exit is what lets restart: on-failure bring fusion back (open_items_m6 Item 11).
+    """
+    while not _stop_requested.is_set():
+        try:
+            if query.awaitTermination(1):
+                log.error("Fusion query stopped by itself — exiting with code 1.")
+                return 1
+        except Exception as e:
+            log.error("Fusion query failed — exiting with code 1: %s", e)
+            return 1
+    return 0
 
 
 class DroppedRowListener(StreamingQueryListener):
@@ -337,20 +354,10 @@ def run():
         .start()
     )
 
-    while query.isActive and not _stop_requested.is_set():
-        try:
-            query.awaitTermination(1)
-        except Exception as e:
-            log.error("Fusion query terminated with an exception: %s", e)
-            break
-
-    if _stop_requested.is_set():
-        _shutdown(spark, close_connections)
-    else:
-        close_connections()
-        spark.stop()
-        log.info("Fusion query is no longer active — exiting.")
+    code = wait_for_query(query)
+    _shutdown(spark, close_connections)
+    return code
 
 
 if __name__ == "__main__":
-    run()
+    sys.exit(run())

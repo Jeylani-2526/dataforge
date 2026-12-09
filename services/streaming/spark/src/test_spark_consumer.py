@@ -16,7 +16,9 @@ import io
 import os
 import re
 import sys
+import threading
 import uuid
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -384,3 +386,98 @@ def test_has_checkpoint_only_after_offsets_committed(monkeypatch, tmp_path):
     assert not sc.has_checkpoint("alice_staging_write")  # empty folder = fresh start
     (offsets / "0").write_text("v1")
     assert sc.has_checkpoint("alice_staging_write")
+
+
+# ── Item 11: one dead query stops the consumer (M8W31T7) ─────────────────
+
+
+class _FakeQuery:
+    def __init__(self, name):
+        self.name, self.stopped = name, False
+
+    def stop(self):
+        self.stopped = True
+
+
+class _FakeStreams:
+    """awaitAnyTermination() takes one step per call, as in test_fusion_engine.py."""
+
+    def __init__(self, *steps):
+        self.steps = list(steps)
+        self.active = [_FakeQuery("alice_staging_write"), _FakeQuery("sensor_staging_write")]
+
+    def awaitAnyTermination(self, timeout):
+        step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        if step == "stop":
+            sc._stop_requested.set()
+            return False
+        return step
+
+
+class _FakeSpark:
+    def __init__(self, *steps):
+        self.streams, self.stopped = _FakeStreams(*steps), False
+
+    def stop(self):
+        self.stopped = True
+
+
+@pytest.fixture
+def fresh_stop_flag(monkeypatch):
+    monkeypatch.setattr(sc, "_stop_requested", threading.Event())
+
+
+def _all_stopped(spark):
+    return spark.stopped and all(q.stopped for q in spark.streams.active)
+
+
+def test_one_failed_query_stops_all_and_returns_1(fresh_stop_flag):
+    spark = _FakeSpark(False, RuntimeError("OffsetOutOfRangeException on sensor-telemetry-0"))
+    assert sc.await_queries(spark) == 1
+    assert _all_stopped(spark)
+
+
+def test_query_that_ends_by_itself_returns_1(fresh_stop_flag):
+    spark = _FakeSpark(False, True)
+    assert sc.await_queries(spark) == 1
+    assert _all_stopped(spark)
+
+
+def test_stop_request_returns_0(fresh_stop_flag):
+    spark = _FakeSpark(False, "stop")
+    assert sc.await_queries(spark) == 0
+    assert _all_stopped(spark)
+
+
+def test_real_dead_staging_write_stops_the_healthy_query(fresh_stop_flag, tmp_path):
+    """Before M8W31T7 the healthy query kept running, so the container looked fine."""
+    from pyspark.sql import SparkSession
+
+    spark = SparkSession.builder.master("local[2]").getOrCreate()
+
+    def fail(batch_df, batch_id):
+        raise RuntimeError("staging write failed")
+
+    def start(name, write):
+        return (spark.readStream.format("rate").option("rowsPerSecond", 5).load()
+                .writeStream.queryName(name).foreachBatch(write)
+                .option("checkpointLocation", str(tmp_path / name))
+                .trigger(processingTime="1 second").start())
+
+    healthy = start("healthy", lambda df, i: None)
+    dead = start("dead", fail)
+    # The real query manager, but a stop() that leaves the shared test session running.
+    result = []
+    waiter = threading.Thread(target=lambda: result.append(
+        sc.await_queries(SimpleNamespace(streams=spark.streams, stop=lambda: None))))
+    try:
+        waiter.start()
+        waiter.join(60)     # the old code never returned: fail here instead of hanging CI
+        assert result == [1]
+        assert not healthy.isActive and not dead.isActive
+    finally:
+        healthy.stop()
+        dead.stop()
+        waiter.join(30)
