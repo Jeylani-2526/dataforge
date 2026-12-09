@@ -12,11 +12,12 @@ import model_v2 as m2
 
 # Features each anomaly type changes (scripts/generators/anomaly_injection.py),
 # mapped onto model features: point_count -> log_point_count; centroid or max range -> ratio.
+# M8W31T1: point_cloud_dropout changes neither centroid nor max range, so not the ratio.
 INJECTED = {
     "velocity_spike": {"velocity_ms"},
     "sensor_dropout": {"signal_strength_db"},
     "ghost_target": {"range_m", "bearing_deg", "elevation_deg", "signal_strength_db"},
-    "point_cloud_dropout": {"log_point_count", "min_intensity", "centroid_range_ratio"},
+    "point_cloud_dropout": {"log_point_count", "min_intensity"},
     "ghost_point": {"log_point_count", "centroid_x_m", "centroid_y_m", "centroid_z_m",
                     "max_range_m", "centroid_range_ratio"},
     "noise_burst": {"avg_intensity", "min_intensity", "centroid_x_m", "centroid_y_m",
