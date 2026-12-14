@@ -218,7 +218,6 @@ docker compose \
 | `m4-and-above` | `adaptation-layer` |
 | `m5-and-above` | `alice-ingestion`, `spark-processor` |
 | `m6-and-above` | `fusion-engine` |
-| `m7-and-above` · `m8-and-above` | Placeholders. M7 and M8 code runs from `services/ml/` (step 4) |
 | `m9-and-above` | `api` on http://localhost:8000 and `dashboard` on http://localhost:3000, arriving in M9 |
 
 > [!WARNING]
@@ -313,7 +312,6 @@ dataforge/
 │   ├── ml/                Modules 7–8: features, models, scoring, XAI
 │   ├── dashboard/         Module 9: backend, frontend, specs, wireframes
 │   ├── testing/           Module 10
-│   └── ai-ml/             Retired stubs (M8 decision D4). Code lives in services/ml/
 ├── .env.example           Environment variable template
 ├── docker-compose.yml     Full-stack orchestration with milestone profiles
 └── CONTRIBUTING.md        Branching, commits, PR process
