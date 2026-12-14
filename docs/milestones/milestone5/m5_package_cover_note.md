@@ -202,8 +202,9 @@ The table and bullets above are the 27 September snapshot. Changes since then:
 **Open items changed since 27 September:**
 - **Items 2 and 9 are resolved** (M6W21T2): checkpointing on a named volume, `stop_grace_period`,
   and a shutdown-handler fix. The live restart test published 904 sensor events while Spark was
-  down and staged exactly 904 after the restart. Details are in
-  `docs/milestones/milestone6/m6w21t2_checkpoint_restart_test.md`.
+  down and staged exactly 904 after the restart. The standalone test report was never committed
+  to the repository.
+
 - **Item 8's operating rule was corrected** (M6W21T3): a restarted `spark-processor` now restores
   its saved watermark, so the README "Restart order" section also deletes the `alice_throughput`
   checkpoint.

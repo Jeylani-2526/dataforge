@@ -16,8 +16,9 @@ Items 1, 3, 6–8 and 10 open.
   resolved for default-rate stability and re-scoped (`3de3ce2`); Item 10 added (latent Docker Compose
   configuration issues for later milestones).
 - M6W21T2 amendment (1 October 2026) — Items 2 and 9 resolved: checkpointing on a named volume,
-  `stop_grace_period`, and a shutdown-handler fix, verified by a live kill-and-restart test
-  (`docs/milestones/milestone6/m6w21t2_checkpoint_restart_test.md`).
+  `stop_grace_period`, and a shutdown-handler fix, verified by a live kill-and-restart test.
+  The standalone test report was never committed to the repository.
+
 - M6W21T3 amendment (1 October 2026) — Item 8 operating rule corrected after checkpointing: a
   restarted `spark-processor` now restores its saved watermark. The README "Restart order" section
   carries the corrected rule.
