@@ -320,40 +320,6 @@ services:
       - ./services/ml:/app/services/ml:ro
     profiles: ["m6-and-above"]
 
-  # ---------------------------------------------------------------------------
-  # MODULE 7 — AI/ML Anomaly Detection
-  # ---------------------------------------------------------------------------
-
-  anomaly-detection:
-    build:
-      context: ./services/ai-ml/anomaly-detection
-      dockerfile: ../../infrastructure/docker/anomaly-detection.Dockerfile
-    container_name: dataforge-anomaly-detection
-    networks: [dataforge-net]
-    depends_on:
-      timescaledb:
-        condition: service_healthy
-    environment:
-      MODEL_PATH: /models/anomaly_model.pkl
-      DB_HOST: timescaledb
-      DB_USER: ${POSTGRES_USER:-dataforge}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-dataforge_dev}
-    profiles: ["m7-and-above"]
-
-  # ---------------------------------------------------------------------------
-  # MODULE 8 — Explainable AI (XAI / SHAP)
-  # ---------------------------------------------------------------------------
-
-  xai-service:
-    build:
-      context: ./services/ai-ml/xai
-      dockerfile: ../../infrastructure/docker/xai.Dockerfile
-    container_name: dataforge-xai
-    networks: [dataforge-net]
-    depends_on:
-      anomaly-detection:
-        condition: service_started
-    profiles: ["m8-and-above"]
 
   # ---------------------------------------------------------------------------
   # MODULE 9b — FastAPI Backend
@@ -362,7 +328,7 @@ services:
   api:
     build:
       context: ./services/dashboard/backend
-      dockerfile: ../../infrastructure/docker/api.Dockerfile
+      dockerfile: ../../../infrastructure/docker/api.Dockerfile
     container_name: dataforge-api
     networks: [dataforge-net]
     ports:
@@ -388,7 +354,7 @@ services:
   dashboard:
     build:
       context: ./services/dashboard/frontend
-      dockerfile: ../../infrastructure/docker/dashboard.Dockerfile
+      dockerfile: ../../../infrastructure/docker/dashboard.Dockerfile
     container_name: dataforge-dashboard
     networks: [dataforge-net]
     ports:
