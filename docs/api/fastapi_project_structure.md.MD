@@ -225,7 +225,7 @@ api/
 
 ### 4.4 `services/` — business logic (the "what we do" layer)
 
-**What goes in it:** All SQL queries, aggregation logic, computed fields, business rules (e.g. "critical = risk_score > 0.7 AND status = open"), PDF generation, Kafka consumer state. **Routers call services; services call models.**
+**What goes in it:** All SQL queries, aggregation logic, computed fields, business rules (e.g. "critical = confidence >= 0.9 AND status = 'active'"), PDF generation, Kafka consumer state. **Routers call services; services call models.**
 
 **Why separated:**
 
