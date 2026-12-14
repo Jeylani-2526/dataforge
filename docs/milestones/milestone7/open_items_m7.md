@@ -15,7 +15,8 @@
   26 November recorded.
 - M8W31T3 (8 December 2026) — Item 1 moved to M9 after its 2 December trigger was missed. New
   trigger set; two design points recorded for the build.
-- M8W31T2 (8 December 2026) — Item 5 closed: tie-break rule recorded.
+- M8W31T9 (14 December 2026) — Item 6 decided: `critical_count` = `confidence >= 0.9 AND status = 'active'`; implementation stays in M9.
+    
 
 ---
 
@@ -171,6 +172,18 @@ LIDAR 41.4%, TELEMETRY 32.2%).
 **Owner:** Beyza · **Target:** proposal M8 (M8W29T5), implementation M9
 **Trigger:** a definition agreed with Abdalla — for example on `anomaly_label = 1` and
 `confidence` — and written into `api_contracts_final.md`.
+**Decided (M8W31T9, 14 December 2026):** `critical_count` = `confidence >= 0.9 AND status = 'active'`,
+agreed with Abdalla. `confidence` ≥ 0.9 means `risk_score` ≥ 0.9995: more unusual than 99.95% of
+normal training records. On the M3 test set it keeps all 887 true alarms and counts 34 of the 256
+false alarms as critical. The old rule counted every alarm, because every stored alert scores at
+least 0.995. Written into `api_contracts_final.md` Sections 5 and 7 and `dashboard_data_fields (1).md`.
+
+**Limits:** all 887 true alarms score exactly 1.0, so the test set cannot show how many subtler real
+faults a stricter line would drop; 0.9 leaves room below 1.0. The 34 critical false alarms still
+read "Borderline alarm".
+
+**Remaining:** implementation in M9 (alerts endpoints, Sections 5 and 7). Revisit in M10 with the
+harder evaluation set (Item 8).
 
 ## Item 7 — Telemetry Rules Assume Timestamps Advance (Limit 8)
 
@@ -243,8 +256,8 @@ residual moved here by the M8W29T7 amendment to that log.
 | 2 37,060 orphaned rows | **Closed** (M8W29T3) — cause established | Abdalla | — | Met: staging empty 3 Oct – 11 Nov |
 | 3 Pre-alignment rows unscored | **Closed by design** | — | — | — |
 | 4 Second-machine aligned scoring | Open | Beyza | M8 | Model card matches; Section A checks pass |
-| 5 Saturated risk scores | **Closed** (M8W31T2) | Abdalla | — | Met: SHAP sum inside one sensor, newest first otherwise |
-| 6 `critical_count` on v2 scale | Open | Beyza | M8 → M9 | Definition agreed and in the contract |
+| 5 Saturated risk scores | Open | Abdalla | M8 | Tie-break in the explanation layer |
+| 6 `critical_count` on v2 scale | **Decided** (M8W31T9); implementation open | Beyza | M9 | Alerts endpoints use the rule; revisit in M10 with Item 8 |
 | 7 Telemetry timestamp rule | Open | Abdalla | M10 | Throughput benchmark |
 | 8 Harder evaluation set | Open | Abdalla | M10 | Subtler anomalies, re-evaluation |
 | 9 PyTorch deep model | Deferred | Abdalla | M10 | M10 planning |

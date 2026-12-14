@@ -62,11 +62,11 @@ Brief categories: `chart`, `table`, `badge`, `gauge`. Refinements appear in pare
 | 2 | `active_sensors` | int | Module 2 - Sensor Source | 5s | badge (metric card) | Sensor count with status != dropout |
 | 3 | `events_today` | int | Module 6 - Data Fusion | 5s | badge (metric card) | Total fused events since midnight |
 | 4 | `active_alerts` | int | Module 7 - AI/ML | 5s | badge (metric card) | COUNT of anomaly_label=1 AND status=active alerts |
-| 5 | `critical_alerts` | int | Module 7 - AI/ML | 5s | badge (metric card) | COUNT where risk_score > 0.7 AND status=active; 0 when none (never null) |
+| 5 | `critical_alerts` | int | Module 7 - AI/ML | 5s | badge (metric card) | COUNT where confidence >= 0.9 AND status=active; 0 when none (never null) |
 | 6 | `avg_risk_score_1h` | float (0-1) | Module 7 - AI/ML (aggregated) | 5s | badge (metric card) | Continuous aggregate from anomaly_alerts |
 | 7 | `latency_p95_ms` | float | Module 10 - Testing | 5s | badge (metric card) | Threshold: <=500ms (prototype bar) |
 | 8 | `throughput_evt_per_sec` | int | Module 5 - Cleaning / Module 4 - Kafka | 5s | chart (sparkline) | Recent event throughput visualization |
-| 9 | `critical_alert.event_id` | string (UUID) | Module 7 - AI/ML | 5s | badge (alert banner) | Conditional render: risk_score>0.7 AND status=active |
+| 9 | `critical_alert.event_id` | string (UUID) | Module 7 - AI/ML | 5s | badge (alert banner) | Conditional render: confidence >= 0.9 AND status=active |
 | 10 | `critical_alert.risk_score` | float (0-1) | Module 7 - AI/ML | 5s | badge (alert banner) | Color-coded display |
 | 11 | `critical_alert.source_type` | enum (alice/radar/lidar/telemetry) | Module 3 - Adaptation | 5s | badge (alert banner) | Helps operator identify origin |
 | 12 | `recent_alerts[].event_id` | string (UUID) | Module 7 - AI/ML | 5s | table column | Clickable -> AI Alerts page |
@@ -131,7 +131,7 @@ Brief categories: `chart`, `table`, `badge`, `gauge`. Refinements appear in pare
 | # | Field Name | Data Type | Source Module | Refresh | Widget | Notes |
 |---|---|---|---|---|---|---|
 | 1 | `summary.active_count` | int | Module 7 - AI/ML (status=active) | 5s | badge (metric card) | Total active alerts |
-| 2 | `summary.critical_count` | int | Module 7 - AI/ML (risk_score>0.7) | 5s | badge (metric card) | Critical alerts |
+| 2 | `summary.critical_count` | int | Module 7 - AI/ML (confidence >= 0.9 AND status=active) | 5s | badge (metric card) | Critical alerts |
 | 3 | `summary.closed_today` | int | Module 9 - Dashboard (state) | 5s | badge (metric card) | Daily reset at midnight |
 | 4 | `filter.date_range` | datetime range | Module 9 - Dashboard (frontend state) | N/A | table (date filter) | Server-side filter |
 | 5 | `filter.source_type` | enum | Module 9 - Dashboard (frontend state) | N/A | table (dropdown filter) | alice/radar/lidar/telemetry |
