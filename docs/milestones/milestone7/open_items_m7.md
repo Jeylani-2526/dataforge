@@ -3,8 +3,8 @@
 **Originating Task ID:** M8W29T7 (planned as M7W28T4)
 **Owner:** Abdalla
 **Milestone:** M7 · closed 22 November 2026, package written in M8 Week 29
-**Status:** Open — eleven items. Item 2 closed (M8W29T3), Item 3 closed by design. Items 1 and 4–11
-open; Item 1 moved to M9 (M8W31T3).
+**Status:** Open — eleven items. Item 2 closed (M8W29T3), Item 3 closed by design, Item 5 closed
+(M8W31T2). Items 1, 4 and 6–11 open; Item 1 moved to M9 (M8W31T3).
 **GitHub Path:** `/docs/milestones/milestone7/open_items_m7.md`
 
 **Amendment history:**
@@ -154,6 +154,14 @@ record gets exactly 1.0, so the strongest alarms tie.
 **Owner:** Abdalla · **Target:** M8 (M8W31T2)
 **Trigger:** a tie-break in the explanation layer — SHAP or the raw detector scores — that orders
 alarms with `risk_score` = 1.0.
+
+**Closed (M8W31T2, 8 December 2026).** Rule and SQL: `m8w29t1_xai_design.md` Section 5.3.
+- **Inside RADAR or inside LIDAR:** the sum of the stored `shap_value`s, highest first. It
+  separates 295 of 298 RADAR and 300 of 300 LIDAR test-set alarms at 1.0. No new column.
+- **TELEMETRY, and any list that mixes sensors:** newest first (decided by Abdalla). TELEMETRY has
+  no SHAP values, and the sum cannot be compared between sensors.
+
+The dashboard applies the rule when the alerts endpoints are built in M9.
 
 ## Item 6 — `critical_count` Does Not Fit the v2 Risk Scale (Limit 7)
 

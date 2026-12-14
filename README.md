@@ -218,7 +218,6 @@ docker compose \
 | `m4-and-above` | `adaptation-layer` |
 | `m5-and-above` | `alice-ingestion`, `spark-processor` |
 | `m6-and-above` | `fusion-engine` |
-| `m7-and-above` · `m8-and-above` | Placeholders. M7 and M8 code runs from `services/ml/` (step 4) |
 | `m9-and-above` | `api` on http://localhost:8000 and `dashboard` on http://localhost:3000, arriving in M9 |
 
 > [!WARNING]
@@ -248,6 +247,52 @@ python services/ml/batch_score.py --since 2026-11-12T07:06:00Z
 ```
 
 The scripts connect to `localhost:5433` with the default credentials from `.env.example`.
+
+### 5. Known stack gotchas
+
+Three issues found during M6-M8 integration testing. Each one produces a silent failure rather than
+an obvious error, so they are worth knowing before the first run.
+
+#### 12.2 · Empty `.env` values swallow trailing comments
+
+Docker Compose reads everything after `=` as the value, including a `# ...` comment, but only when the
+value is **empty**. Bash is not affected, and a filled value followed by a comment is fine (as in
+`.env.example`). Example with `SPARK_STARTING_TIMESTAMP_MS`:
+
+```bash
+# Wrong: the container receives "# start from the beginning" as the value
+SPARK_STARTING_TIMESTAMP_MS=   # start from the beginning
+
+# Correct: comment on its own line, value left empty
+# start from the beginning
+SPARK_STARTING_TIMESTAMP_MS=
+```
+
+#### 12.3 · `spark-processor` must run whenever `fusion-engine` runs
+
+`fusion-engine` reads sensor data directly from Kafka, not from staging. If `spark-processor` is stopped,
+fusion keeps writing, but sensor data no longer reaches staging and the model cannot score those rows.
+Start both together with the command in step 3, which includes the `m3-and-above` profile the sensors need.
+
+#### 12.5 · Seeding ALICE events on a fresh volume
+
+A fresh `docker compose up` creates an empty `events` table. Load the ALICE sample before starting the
+pipeline:
+
+```bash
+# 1. Load the ALICE sample into staging (68 events)
+python scripts/ingestion/staging_ingestion_script.py data/synthetic/alice.jsonl
+
+# 2. Promote staging rows to production
+python scripts/ingestion/promote_to_production.py
+
+# 3. Confirm the row count
+docker exec dataforge-timescaledb psql -U dataforge -d dataforge -c "SELECT COUNT(*) FROM events;"
+```
+
+Pass the file, not the `data/synthetic` folder: the folder also loads about 150,000 sensor rows.
+Run steps 1 and 2 once per fresh volume, before starting the pipeline (step 3 above). A second run
+adds 0 rows.
 
 ---
 
@@ -313,7 +358,6 @@ dataforge/
 │   ├── ml/                Modules 7–8: features, models, scoring, XAI
 │   ├── dashboard/         Module 9: backend, frontend, specs, wireframes
 │   ├── testing/           Module 10
-│   └── ai-ml/             Retired stubs (M8 decision D4). Code lives in services/ml/
 ├── .env.example           Environment variable template
 ├── docker-compose.yml     Full-stack orchestration with milestone profiles
 └── CONTRIBUTING.md        Branching, commits, PR process
