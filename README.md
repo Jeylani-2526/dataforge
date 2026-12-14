@@ -186,6 +186,21 @@ cd dataforge
 cp .env.example .env    # the defaults work for local development
 ```
 
+
+> [!WARNING]
+> If you are using an older `.env` file, compare it with the current
+> `.env.example` before starting the stack.
+>
+> Docker Compose may interpret an inline comment after an empty
+> environment variable as the variable's value.
+>
+> This affects `SPARK_STARTING_TIMESTAMP_MS` and
+> `SENSOR_INJECTION_SEED`. Keep these values empty unless explicitly
+> needed, and place their comments on separate lines above them.
+>
+> Preserve any custom configuration values when updating your `.env` file.
+
+
 ### 2. Start the infrastructure
 
 ```bash
@@ -200,6 +215,44 @@ With no profile flags, Compose starts only the always-on services:
 | Kafka UI | http://localhost:8080 | Browse topics and messages |
 | TimescaleDB | `localhost:5433` | Mapped to 5433 on the host so it does not clash with a local PostgreSQL. Inside the Docker network it is `timescaledb:5432` |
 | Adminer | http://localhost:8081 | Database UI. Server `timescaledb`, user and password from `.env` |
+
+
+#### Load ALICE data into a new database
+
+On a new, empty database volume, load the ALICE sample data into the
+staging table and then promote it to the production `events` table.
+
+The staging ingestion script accepts a directory rather than an individual
+file. To avoid loading the other sensor datasets, create a temporary
+directory containing only `data/synthetic/alice.jsonl`.
+
+Run the following commands from the repository root (PowerShell):
+
+```powershell
+$aliceDir = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $aliceDir
+Copy-Item data/synthetic/alice.jsonl -Destination $aliceDir
+
+python scripts/ingestion/staging_ingestion_script.py "$aliceDir"
+
+docker compose exec -T timescaledb psql -U dataforge -d dataforge -c "SELECT COUNT(*) FROM raw_alice_events_staging;"
+
+python scripts/ingestion/promote_to_production.py
+
+docker compose exec -T timescaledb psql -U dataforge -d dataforge -c "SELECT COUNT(*) FROM events;"
+```
+
+Expected result on an empty database:
+
+- ALICE staging rows: 68
+- Failed records: 0
+- Duplicate records: 0
+- Promoted records: 68
+- Production `events` rows: 68
+
+These commands were tested on a new, empty database volume on
+14 December 2026 (M8W31T11).
+
 
 ### 3. Start the pipeline
 
@@ -219,6 +272,10 @@ docker compose \
 | `m5-and-above` | `alice-ingestion`, `spark-processor` |
 | `m6-and-above` | `fusion-engine` |
 | `m9-and-above` | `api` on http://localhost:8000 and `dashboard` on http://localhost:3000, arriving in M9 |
+
+> [!IMPORTANT]
+> Whenever `fusion-engine` is running, `spark-processor` must also be running.
+> Since Compose profiles do not cascade, enable both `m5-and-above` and `m6-and-above` when starting the fusion pipeline.
 
 > [!WARNING]
 > **Restarting `alice-ingestion` while `spark-processor` keeps running** makes the windowed ALICE counts

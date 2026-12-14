@@ -5,8 +5,10 @@
 **Milestone:** M6 · Week 26
 **Status:** Open — fourteen items. Item 9 resolved (`83d9a11`, completed after M6W26T7). Item 10 closed for M7 by M6W26T5;
 its residual moved to `open_items_m7.md` Item 10. Items 8 and 13 closed at M7 close (M8W29T7).
-Item 2 closed as superseded (M8W29T2). Item 11 closed (M8W31T7). Items 1, 3–7, 12 and 14 open;
+Item 2 closed as superseded (M8W29T2). Item 11 closed (M8W31T7).
+Item 12 closed (M8W31T11). Items 1, 3–7 and 14 open;
 Item 4 moved to M10 (M8W31T3).
+
 **GitHub Path:** `/docs/milestones/milestone6/open_items_m6.md`
 
 **Amendment history:**
@@ -33,6 +35,13 @@ Item 4 moved to M10 (M8W31T3).
 - M8W31T7 amendment (9 December 2026) — Item 11 closed: 30-day Kafka retention, exit code 1 with
   `restart: on-failure:3` for fusion and `spark-processor`, topics created by `kafka-init`. Each
   fault provoked once (`m8w31t7_stream_resilience.md`).
+
+- M8W31T11 amendment (14 December 2026) — Item 12 closed: README updated with the
+  spark-processor requirement, fresh-database ALICE seeding instructions and the
+  warning about empty `.env` values. ALICE seeding verified on a new, empty database
+  volume (68 production events). Invalid references to the uncommitted checkpoint
+  restart test report corrected in both M5 documents.
+
 
 ---
 
@@ -309,6 +318,23 @@ Five small issues, one owner:
 **Trigger:** README "Running the stack" section covers 1–3 and 5; item 4 is committed or the
 references are corrected.
 
+
+**Closed (M8W31T11, 14 December 2026):** README updated and invalid M5 document
+references corrected.
+
+| Issue | Resolution |
+|---|---|
+| Profiles do not cascade | README documents the stacked Compose profiles. |
+| Empty `.env` values | README warns about inline comments after empty values and recommends comparing older `.env` files with `.env.example`. |
+| spark-processor dependency | README explicitly states that spark-processor must run whenever fusion runs. |
+| Invalid document references | References to the uncommitted checkpoint restart test report corrected in `m5_package_cover_note.md` and `open_items_m5.md`. |
+| Fresh database ALICE seeding | README documents the staging and promotion procedure, verified on a new, empty database volume. |
+
+**Verification:** ALICE staging loaded 68 records with zero failures and zero
+duplicates. Promotion inserted 68 records into `events`. Both invalid M5 references
+were removed, and `git diff --check` reported no issues.
+
+
 ## Item 13 — Omer's Capacity
 
 **Finding:** four commits in 60 days, last on 8 October (`9e045b2`). M6W23T3 and M6W23T9 were
@@ -373,6 +399,6 @@ change. Labels in the live stream (M6W26T5 option B2) travel with it.
 | 10 Feature access | **Closed for M7** | — | — | M6W26T5 |
 | 10 residual: staging retention | **Moved** to `open_items_m7.md` Item 10 | Beyza | M9 | Rule documented |
 | 11 Checkpoint, retention, topic race | **Closed** (M8W31T7) | Abdalla | — | Retention 30 days; exit 1 + restart; `kafka-init` |
-| 12 Compose operability | Open | Omer | M8 | README section + references fixed |
+| 12 Compose operability | **Closed** (M8W31T11) | Omer | — | README updated; ALICE seeding verified (68 events); invalid M5 references corrected |
 | 13 Omer's capacity | **Closed** at M7 close | Abdalla | — | Trigger met (M8W29T7) |
 | 14 Cross-sensor detection | Open | Abdalla | M10 | Emrah's answer |
