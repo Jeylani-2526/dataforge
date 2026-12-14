@@ -2,7 +2,7 @@
 
 > **Revision note (2 July 2026):** Three corrections applied: (1) Endpoint 3 `latency_ms`/`data_loss_pct` module attribution corrected (was swapped, inconsistent with Endpoints 4/11/12/15 in this same document), (2) Endpoint 13 `latency_p95_ms` source updated to reflect the `perf_1min` CAGG's corrected `percentile_agg` implementation (extraction via `approx_percentile`, not a direct float read), (3) explicit WebSocket M1-design-rationale confirmation note added ahead of Endpoint 5, per the Week 8 locked decision.
 
-> **Revision note (7 December 2026 — M8W30T6):** Three corrections applied: (1) Endpoint 10 `top_features` Notes corrected from "Top 3" to "Up to 3" to reflect `chk_xai_top_features` constraint (1–3), (2) Endpoint 10 `shap_values` Notes expanded with format and direction semantics, (3) Endpoint 10 TELEMETRY source-type note and worked example added. `critical_count` definition (`risk_score > 0.7 AND status=active`) retained pending Abdalla confirmation Thursday.
+> **Revision note (14 December 2026 — M8W31T9):** Four corrections applied: (1) Endpoint 10 `top_features` Notes corrected from "Top 3" to "Up to 3" to reflect `chk_xai_top_features` constraint (1–3), (2) Endpoint 10 `shap_values` Notes expanded with format and direction semantics, (3) Endpoint 10 TELEMETRY source-type note and RADAR worked example (design note Section 7) added, (4) `critical_count` in Sections 5 and 7 changed from `risk_score > 0.7` to `confidence >= 0.9 AND status=active`, agreed with Abdalla on 14 December (`open_items_m7.md` Item 6).
 
 **Cross-check rules:**
 - `fused_event_id` = primary linkage key in all alerts and XAI responses (not `event_id`)
@@ -101,7 +101,7 @@
 | `alerts[].status` | string | `anomaly_alerts.status` | active / reviewed / closed |
 | `alerts[].explanation_summary` | string | `anomaly_alerts.explanation_summary` | Nullable |
 | `total_active` | int | COUNT | status=active |
-| `critical_count` | int | COUNT | risk_score > 0.7 AND status=active |
+| `critical_count` | int | COUNT | confidence >= 0.9 AND status=active |
 
 ---
 
@@ -137,7 +137,7 @@
 | Field | Type | Source |
 |---|---|---|
 | `active_count` | int | COUNT status=active |
-| `critical_count` | int | COUNT risk_score > 0.7 AND status=active |
+| `critical_count` | int | COUNT confidence >= 0.9 AND status=active |
 | `closed_today` | int | COUNT status=closed since midnight |
 
 ---
