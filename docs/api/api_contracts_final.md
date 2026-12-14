@@ -2,7 +2,7 @@
 
 > **Revision note (2 July 2026):** Three corrections applied: (1) Endpoint 3 `latency_ms`/`data_loss_pct` module attribution corrected (was swapped, inconsistent with Endpoints 4/11/12/15 in this same document), (2) Endpoint 13 `latency_p95_ms` source updated to reflect the `perf_1min` CAGG's corrected `percentile_agg` implementation (extraction via `approx_percentile`, not a direct float read), (3) explicit WebSocket M1-design-rationale confirmation note added ahead of Endpoint 5, per the Week 8 locked decision.
 
-> **Revision note (7 December 2026 — M8W30T6):** Four corrections applied: (1) `explanation_summary` renamed to `explanation_text` in Endpoints 5 and 6 to match live `anomaly_alerts` schema, (2) Endpoint 10 `top_features` Notes corrected from "Top 3" to "Up to 3" to reflect `chk_xai_top_features` constraint (1–3), (3) Endpoint 10 `shap_values` Notes expanded with format and direction semantics, (4) Endpoint 10 TELEMETRY source-type note and worked example added. `critical_count` definition (`risk_score > 0.7 AND status=active`) retained pending Abdalla confirmation Thursday.
+> **Revision note (7 December 2026 — M8W30T6):** Three corrections applied: (1) Endpoint 10 `top_features` Notes corrected from "Top 3" to "Up to 3" to reflect `chk_xai_top_features` constraint (1–3), (2) Endpoint 10 `shap_values` Notes expanded with format and direction semantics, (3) Endpoint 10 TELEMETRY source-type note and worked example added. `critical_count` definition (`risk_score > 0.7 AND status=active`) retained pending Abdalla confirmation Thursday.
 
 **Cross-check rules:**
 - `fused_event_id` = primary linkage key in all alerts and XAI responses (not `event_id`)
@@ -99,7 +99,7 @@
 | `alerts[].risk_score` | float | `anomaly_alerts.risk_score` | |
 | `alerts[].confidence` | float | `anomaly_alerts.confidence` | |
 | `alerts[].status` | string | `anomaly_alerts.status` | active / reviewed / closed |
-| `alerts[].explanation_text` | string | `anomaly_alerts.explanation_text` | Nullable |
+| `alerts[].explanation_summary` | string | `anomaly_alerts.explanation_summary` | Nullable |
 | `total_active` | int | COUNT | status=active |
 | `critical_count` | int | COUNT | risk_score > 0.7 AND status=active |
 
@@ -122,7 +122,7 @@
 | `alerts[].confidence` | float | `anomaly_alerts.confidence` | |
 | `alerts[].model_version` | string | `anomaly_alerts.model_version` | |
 | `alerts[].status` | string | `anomaly_alerts.status` | |
-| `alerts[].explanation_text` | string | `anomaly_alerts.explanation_text` | Nullable |
+| `alerts[].explanation_summary` | string | `anomaly_alerts.explanation_summary` | Nullable |
 | `pagination.page` | int | — | |
 | `pagination.total` | int | — | |
 
@@ -200,23 +200,25 @@
 
 **Error 404:** XAI not yet available for this event.
 
-**Source-type note:** For `source_type = TELEMETRY`, `shap_values` is always `[]` — TELEMETRY events do not produce SHAP output. `top_features` contains the single feature name used for scoring (e.g. `["sequence_number"]`). This is valid and expected; the XAI panel should render accordingly.
+**Source-type note:** For `source_type = TELEMETRY`, `shap_values` is always `[]` — the TELEMETRY model has a single feature (`value_z`), so no SHAP output is produced. `top_features` holds 1 or 2 values: the rule's field and/or the parameter name, rule field first. Examples: `["sequence_number"]` (rule only), `["cpu_temp_c"]` (value only), `["sequence_number", "voltage_v"]` (both).
 
 **Worked example (RADAR):**
 ```json
 {
   "fused_event_id": "550e8400-e29b-41d4-a716-446655440000",
-  "risk_score": 0.91,
+  "risk_score": 1.0,
   "anomaly_label": 1,
   "source_type": "RADAR",
   "timestamp_ms": 1749254400000,
-  "explanation_text": "High anomaly probability driven by azimuth deviation and signal strength drop.",
+  "explanation_text": "RADAR alarm: velocity is far above its normal range (1400.68 m/s; normal -100.00 to 299.99 m/s). Also contributing: bearing. Second check (z-score): velocity is 13.0 times its normal spread from typical.",
   "shap_values": [
-    {"feature": "azimuth_deviation", "shap_value": 0.43, "direction": "positive"},
-    {"feature": "signal_strength",   "shap_value": 0.31, "direction": "positive"},
-    {"feature": "range_rate",        "shap_value": 0.12, "direction": "positive"}
+    {"feature": "velocity_ms", "shap_value": 3.0813, "direction": "positive"},
+    {"feature": "bearing_deg", "shap_value": 0.9006, "direction": "positive"},
+    {"feature": "signal_strength_db", "shap_value": -0.1637, "direction": "negative"},
+    {"feature": "range_m", "shap_value": -0.1682, "direction": "negative"},
+    {"feature": "elevation_deg", "shap_value": -0.2504, "direction": "negative"}
   ],
-  "top_features": ["azimuth_deviation", "signal_strength", "range_rate"],
+  "top_features": ["velocity_ms", "bearing_deg"],
   "model_version": "combined-m7w28t1-v2"
 }
 ```
