@@ -343,11 +343,11 @@ def load_ndjson_file(filepath: Path, conn) -> dict:
 
 def ingest_directory(data_dir: str):
     """
-    Ingests all .jsonl files in data_dir.
+    Ingests one .jsonl file, or all .jsonl files in a directory.
     Stream type is auto-detected per file from content.
     """
     path = Path(data_dir)
-    files = sorted(path.glob("*.jsonl"))
+    files = [path] if path.is_file() else sorted(path.glob("*.jsonl"))
     if not files:
         log.warning("No .jsonl files found in %s", data_dir)
         return
