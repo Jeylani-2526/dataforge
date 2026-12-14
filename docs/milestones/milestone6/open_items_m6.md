@@ -325,7 +325,7 @@ references corrected.
 | Issue | Resolution |
 |---|---|
 | Profiles do not cascade | README documents the stacked Compose profiles. |
-| Empty `.env` values | README warns about inline comments after empty values and recommends comparing older `.env` files with `.env.example`. |
+| Empty `.env` values | README warns that Compose reads a trailing comment as the value when the value is empty (README from #89, M8W30T8). |
 | spark-processor dependency | README explicitly states that spark-processor must run whenever fusion runs. |
 | Invalid document references | References to the uncommitted checkpoint restart test report corrected in `m5_package_cover_note.md` and `open_items_m5.md`. |
 | Fresh database ALICE seeding | README documents the staging and promotion procedure, verified on a new, empty database volume. |
