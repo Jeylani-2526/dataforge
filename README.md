@@ -114,7 +114,7 @@ The plan is in [`m8_kickoff_notes.md`](docs/milestones/milestone7/m8_kickoff_not
 | M5 | Streaming Pipeline | 31 Aug – 27 Sep 2026 | ✅ Completed, with open items |
 | M6 | Data Fusion & Synchronization | 28 Sep – 8 Nov 2026 | ✅ Completed, with open items |
 | M7 | AI/ML Anomaly Detection | 2 Nov – 22 Nov 2026 | ✅ Completed, with open items |
-| **M8** | **Explainable AI Layer** | **23 Nov – 20 Dec 2026** | **🔄 In progress** |
+| M8 | Explainable AI Layer | 23 Nov – 20 Dec 2026 | ✅ Completed |
 | M9 | Dashboard, API & Integration | 21 Dec 2026 – 14 Feb 2027 | ⏳ Upcoming |
 | M10 | Testing & Final Delivery | 15 Feb – 9 Apr 2027 | ⏳ Upcoming |
 
@@ -329,7 +329,7 @@ validates `docker-compose.yml` and runs the Python tests. JavaScript lint switch
 | 5 | 🧹 Cleaning & sync | [`services/streaming/spark/`](services/streaming/spark/) | PySpark 3.5 Structured Streaming, watermarks | ✅ |
 | 6 | 🔗 Data fusion | [`services/fusion/`](services/fusion/) | PySpark window join, TimescaleDB | ✅ |
 | 7 | 🧠 Anomaly detection | [`services/ml/`](services/ml/) | scikit-learn: Isolation Forest + robust z-score | ✅ |
-| 8 | 💬 Explainable AI | [`services/ml/`](services/ml/) | SHAP | 🔄 M8 |
+| 8 | 💬 Explainable AI | [`services/ml/`](services/ml/) | SHAP | ✅ |
 | 9 | 🖥️ Dashboard & API | [`services/dashboard/`](services/dashboard/) | FastAPI, React | ⏳ M9, specs and wireframes ready |
 | 10 | ✅ Testing & validation | [`services/testing/`](services/testing/) | pytest, Locust, custom performance harness | ⏳ M10 |
 
